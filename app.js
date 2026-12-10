@@ -519,6 +519,7 @@
     bind();
     syncTabs();
     render();
+    updateModeLabel();
     loadVoices();
     if (synth) { synth.onvoiceschanged = loadVoices; }
     regSW();
