@@ -1,5 +1,5 @@
 /* أذكار service worker: offline shell + notification display + best-effort background reminder check */
-const CACHE = 'adhkar-v2';
+const CACHE = 'adhkar-v3';
 const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'adhkar.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'
@@ -22,26 +22,31 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   if (req.mode === 'navigate') {
+    // network-first: a fresh deploy lands immediately; offline falls back to the shell
     e.respondWith(
-      fetch(req).catch(() => caches.match('index.html').then((r) => r || caches.match('./')))
+      fetch(req).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put('index.html', copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.match('index.html').then((r) => r || caches.match('./')))
     );
     return;
   }
 
   const sameOrigin = url.origin === location.origin;
-  const isAudio = sameOrigin && url.pathname.endsWith('.mp3');
   if (!sameOrigin && !/fonts\.(googleapis|gstatic)\.com/.test(url.host)) return;
 
+  // stale-while-revalidate: fast from cache, refreshed in the background for the next open
   e.respondWith(
     caches.match(req).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
+      const net = fetch(req).then((res) => {
         if (res && (res.ok || res.type === 'opaque')) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
       }).catch(() => hit || Response.error());
+      return hit || net;
     })
   );
 });
