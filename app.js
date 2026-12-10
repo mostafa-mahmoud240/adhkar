@@ -281,7 +281,7 @@
       el.className = 'card';
       el.dataset.id = id;
       el.innerHTML =
-        '<div class="card-head"><span class="card-title"></span><span class="rec" hidden>🎙 تسجيلك</span><span class="card-count"></span></div>' +
+        '<div class="card-head"><span class="card-title"></span><span class="rec" hidden>🎙 تسجيل</span><span class="card-count"></span></div>' +
         '<p class="card-text"></p>' +
         '<div class="card-foot">' +
         '<button class="tap" type="button"></button>' +
@@ -361,7 +361,7 @@
     var el = $('#nowMode');
     if (!player.id) { el.textContent = ''; el.hidden = true; return; }
     el.hidden = false;
-    el.textContent = state.audio[player.id] ? '🎙 تسجيل صوتك'
+    el.textContent = state.audio[player.id] ? '🎙 تسجيل'
       : (hasArabicVoice() ? 'صوت آلي مؤقت' : 'صوت آلي — مفيش صوت عربي على الجهاز');
   }
 
