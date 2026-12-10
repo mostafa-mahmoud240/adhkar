@@ -260,6 +260,8 @@
     DATA.items.forEach(function (it) {
       fetch('audio/' + it.id + '.mp3', { method: 'HEAD' }).then(function (r) {
         state.audio[it.id] = r.ok;
+        var card = listEl && listEl.querySelector('.card[data-id="' + it.id + '"]');
+        if (card) { var rc = card.querySelector('.rec'); if (rc) rc.hidden = !r.ok; }
         if (it.id === player.id) updateModeLabel();
       }).catch(function () { state.audio[it.id] = false; });
     });
