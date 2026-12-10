@@ -23,7 +23,7 @@
     list: 'morning',
     progress: load(K.progress, null),
     reminders: load(K.reminders, null),
-    settings: load(K.settings, { voiceURI: '', rate: 0.95 }),
+    settings: load(K.settings, { voiceURI: '', rate: 0.85, natq: 'plain' }),
     audio: {}
   };
 
@@ -146,55 +146,110 @@
   var currentUtter = null;
   var lastQuick = false;
 
+  var TASHKEEL = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+
+  function plainText(t) {
+    return String(t || '')
+      .replace(TASHKEEL, '')
+      .replace(/\u0671/g, '\u0627')      /* ألف وصل -> ألف */
+      .replace(/[\u0640\u06E5\u06E6]/g, '')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function arVoices() {
+    var list = (synth && synth.getVoices()) || [];
+    return list.filter(function (v) { return /^ar/i.test(v.lang); });
+  }
+
+  function voiceScore(v) {
+    var s = 0;
+    if (/^ar-eg/i.test(v.lang)) s += 60;
+    else if (/^ar-sa/i.test(v.lang)) s += 20;
+    else s += 10;
+    if (v.localService) s += 15;
+    if (/egypt|masry|مصر/i.test(v.name)) s += 20;
+    if (/compact|network|espeak/i.test(v.name)) s -= 10;
+    return s;
+  }
+
+  function pickVoice() {
+    var list = arVoices();
+    var want = state.settings.voiceURI;
+    if (want) {
+      for (var i = 0; i < list.length; i++) if (list[i].voiceURI === want) return list[i];
+    }
+    if (!list.length) return null;
+    var best = null, bestScore = -1;
+    list.forEach(function (v) {
+      var sc = voiceScore(v);
+      if (sc > bestScore) { bestScore = sc; best = v; }
+    });
+    return best;
+  }
+
   function loadVoices() {
     if (!synth) return;
-    voices = synth.getVoices() || [];
+    var list = arVoices().slice().sort(function (a, b) { return voiceScore(b) - voiceScore(a); });
     var sel = $('#voiceSel');
-    var arabic = voices.filter(function (v) { return /^ar/i.test(v.lang); });
     sel.innerHTML = '';
+    var chosen = pickVoice();
     var auto = document.createElement('option');
     auto.value = '';
-    auto.textContent = arabic.length ? 'تلقائي (' + arabic[0].name + ')' : 'تلقائي';
+    auto.textContent = chosen ? 'تلقائي — ' + chosen.name + ' (' + chosen.lang + ')' : 'تلقائي (مفيش صوت عربي)';
     sel.appendChild(auto);
-    arabic.forEach(function (v) {
+    list.forEach(function (v) {
       var o = document.createElement('option');
       o.value = v.voiceURI;
-      o.textContent = v.name + ' — ' + v.lang;
+      o.textContent = v.name + ' — ' + v.lang + (v.localService ? ' · محلي' : ' · أونلاين');
       sel.appendChild(o);
     });
     if (state.settings.voiceURI) sel.value = state.settings.voiceURI;
     var hint = $('#voiceHint');
     if (!synth) hint.textContent = 'القراءة الآلية مش مدعومة في المتصفح ده.';
-    else if (!arabic.length) hint.textContent = 'مفيش صوت عربي متاح على الجهاز ده دلوقتي. جرّب تحديث أصوات النظام، أو استنى التسجيلات.';
-    else hint.textContent = 'الأصوات العربية المتاحة على جهازك: ' + arabic.length + '.';
+    else if (!list.length) hint.textContent = 'مفيش صوت عربي على الجهاز. على أندرويد: الإعدادات ← اللغة ← تحويل النص لكلام ← نزّل العربية (مصر). على الآيفون: الإعدادات ← إمكانية الوصول ← المحتوى المنطوق ← الأصوات ← العربية.';
+    else hint.textContent = 'الأصوات العربية على جهازك: ' + list.length + '. جرّب «جرّب الصوت» واختار الأنسب.';
+    var nv = $('#natq');
+    if (nv) nv.value = state.settings.natq || 'plain';
+    var rv = $('#rateVal');
+    if (rv) rv.textContent = (state.settings.rate || 0.85).toFixed(2);
   }
 
-  function pickVoice() {
-    if (!voices.length) voices = (synth && synth.getVoices()) || [];
-    var want = state.settings.voiceURI;
-    if (want) {
-      for (var i = 0; i < voices.length; i++) if (voices[i].voiceURI === want) return voices[i];
-    }
-    var ar1 = voices.filter(function (v) { return /^ar/i.test(v.lang); });
-    if (!ar1.length) return null;
-    for (var j = 0; j < ar1.length; j++) if (/^(ar-EG|ar-SA)/i.test(ar1[j].lang)) return ar1[j];
-    return ar1[0];
-  }
-
-  function speak(text, onEnd) {
+  function speakItem(it, onEnd) {
     if (!synth) { onEnd && onEnd(); return; }
-    synth.cancel();
-    var u = new SpeechSynthesisUtterance(text);
-    var v = pickVoice();
-    if (v) u.voice = v;
-    u.lang = v ? v.lang : 'ar-SA';
-    u.rate = state.settings.rate || 0.95;
-    u.pitch = 1;
-    var t0 = Date.now();
-    u.onend = function () { currentUtter = null; lastQuick = (Date.now() - t0) < 600; onEnd && onEnd(); };
-    u.onerror = function () { currentUtter = null; lastQuick = true; onEnd && onEnd(); };
-    currentUtter = u;
-    synth.speak(u);
+    var plainFirst = (state.settings.natq || 'plain') !== 'diac';
+    var variants = plainFirst ? [plainText(it.tts), it.tts] : [it.tts, plainText(it.tts)];
+    var tried = 0;
+
+    function attempt() {
+      var text = variants[tried] || variants[0];
+      try { synth.cancel(); } catch (e) {}
+      var u = new SpeechSynthesisUtterance(text);
+      var v = pickVoice();
+      if (v) u.voice = v;
+      u.lang = v ? v.lang : 'ar-EG';
+      u.rate = state.settings.rate || 0.85;
+      u.pitch = 1;
+      var t0 = Date.now();
+      u.onend = function () {
+        currentUtter = null;
+        var ms = Date.now() - t0;
+        var tooFast = ms < Math.max(900, text.length * 16);
+        if (tooFast && tried === 0) { tried = 1; attempt(); return; }
+        lastQuick = tooFast;
+        onEnd && onEnd();
+      };
+      u.onerror = function () {
+        currentUtter = null;
+        if (tried === 0) { tried = 1; attempt(); return; }
+        lastQuick = true;
+        onEnd && onEnd();
+      };
+      currentUtter = u;
+      synth.speak(u);
+    }
+    attempt();
   }
 
   /* ---------- audio files (audio/<id>.mp3), TTS as fallback ---------- */
@@ -224,7 +279,7 @@
       el.className = 'card';
       el.dataset.id = id;
       el.innerHTML =
-        '<div class="card-head"><span class="card-title"></span><span class="card-count"></span></div>' +
+        '<div class="card-head"><span class="card-title"></span><span class="rec" hidden>🎙 تسجيلك</span><span class="card-count"></span></div>' +
         '<p class="card-text"></p>' +
         '<div class="card-foot">' +
         '<button class="tap" type="button"></button>' +
@@ -256,6 +311,8 @@
       if (complete) done++;
       el.classList.toggle('done', complete);
       el.classList.toggle('active', player.id === id);
+      var rec = el.querySelector('.rec');
+      if (rec) rec.hidden = !state.audio[id];
       var cc = el.querySelector('.card-count');
       cc.textContent = ar(n) + ' / ' + ar(it.count);
       cc.classList.toggle('done', complete);
@@ -302,8 +359,8 @@
     var el = $('#nowMode');
     if (!player.id) { el.textContent = ''; el.hidden = true; return; }
     el.hidden = false;
-    el.textContent = state.audio[player.id] ? 'تسجيل صوتي'
-      : (hasArabicVoice() ? 'قراءة آلية' : 'قراءة آلية — مفيش صوت عربي على الجهاز');
+    el.textContent = state.audio[player.id] ? '🎙 تسجيل صوتك'
+      : (hasArabicVoice() ? 'صوت آلي مؤقت' : 'صوت آلي — مفيش صوت عربي على الجهاز');
   }
 
   function setPlayingUI(on) {
@@ -342,11 +399,11 @@
       audioEl.play().catch(function () {
         state.audio[it.id] = false;
         updateModeLabel();
-        speak(it.tts, advance);
+        speakItem(it, advance);
       });
       return;
     }
-    speak(it.tts, advance);
+    speakItem(it, advance);
   }
 
   function advance() {
@@ -389,7 +446,7 @@
     if (!player.id) return;
     state.audio[player.id] = false;
     updateModeLabel();
-    if (player.playing) speak(BY_ID[player.id].tts, advance);
+    if (player.playing) speakItem(BY_ID[player.id], advance);
   });
 
   /* ---------- tabs ---------- */
@@ -504,6 +561,17 @@
     });
     $('#rate').addEventListener('input', function (e) {
       state.settings.rate = parseFloat(e.target.value); save(K.settings, state.settings);
+      if ($('#rateVal')) $('#rateVal').textContent = state.settings.rate.toFixed(2);
+    });
+    var natq = $('#natq');
+    if (natq) natq.addEventListener('change', function (e) {
+      state.settings.natq = e.target.value; save(K.settings, state.settings);
+    });
+    var tryBtn = $('#tryVoice');
+    if (tryBtn) tryBtn.addEventListener('click', function () {
+      stopAll();
+      var ids = listIds();
+      speakItem(BY_ID[ids[0]], null);
     });
     $('#resetBtn').addEventListener('click', function () {
       state.progress.counts[state.list] = {};
@@ -522,7 +590,8 @@
     } catch (e) { $('#today').textContent = dayKey(); }
     $('#about').textContent = 'أذكار الصباح والمساء — نص الأذكار من قاعدة بيانات مفتوحة المصدر (Seen-Arabic/Morning-And-Evening-Adhkar-DB). ' +
       'التسجيلات الصوتية تُضاف باسم كل ذكر؛ ولو مش موجودة بيقرأها الجهاز بصوته.';
-    $('#rate').value = state.settings.rate || 0.95;
+    $('#rate').value = state.settings.rate || 0.85;
+    if ($('#rateVal')) $('#rateVal').textContent = (state.settings.rate || 0.85).toFixed(2);
 
     bind();
     syncTabs();
