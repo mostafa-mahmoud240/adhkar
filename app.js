@@ -144,6 +144,7 @@
   var synth = window.speechSynthesis;
   var voices = [];
   var currentUtter = null;
+  var lastQuick = false;
 
   function loadVoices() {
     if (!synth) return;
@@ -189,8 +190,9 @@
     u.lang = v ? v.lang : 'ar-SA';
     u.rate = state.settings.rate || 0.95;
     u.pitch = 1;
-    u.onend = function () { currentUtter = null; onEnd && onEnd(); };
-    u.onerror = function () { currentUtter = null; onEnd && onEnd(); };
+    var t0 = Date.now();
+    u.onend = function () { currentUtter = null; lastQuick = (Date.now() - t0) < 600; onEnd && onEnd(); };
+    u.onerror = function () { currentUtter = null; lastQuick = true; onEnd && onEnd(); };
     currentUtter = u;
     synth.speak(u);
   }
@@ -331,6 +333,7 @@
     if (!it) return;
     player.playing = true;
     player.paused = false;
+    lastQuick = false;
     setPlayingUI(true);
 
     if (state.audio[it.id]) {
@@ -348,6 +351,11 @@
 
   function advance() {
     if (!player.playing) return;
+    if (lastQuick) {
+      stopAll();
+      $('#nowTitle').textContent = 'مفيش صوت عربي على الجهاز';
+      return;
+    }
     var ids = listIds();
     if (player.i >= ids.length - 1) {
       player.playing = false;
