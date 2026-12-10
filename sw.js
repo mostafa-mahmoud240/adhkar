@@ -1,5 +1,5 @@
 /* أذكار service worker: offline shell + notification display + best-effort background reminder check */
-const CACHE = 'adhkar-v4';
+const CACHE = 'adhkar-v5';
 const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'adhkar.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'

@@ -140,6 +140,6 @@ select,input[type=range]{font-family:inherit;max-width:60%}
 select{padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .reminders{display:flex;flex-direction:column;gap:8px;margin:8px 0}
 .reminder{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 8px}
-.reminder input[type=time]{width:92px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit}
+.reminder input[type=time]{width:116px;flex:0 0 auto;padding:6px 4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px}
 .reminder input[type=text]{flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:14px}
 .reminder button{border:none;background:transparent;color:#b4342f;font-size:18px;cursor:pointer;padding:0 4px}
