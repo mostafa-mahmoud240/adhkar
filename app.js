@@ -258,7 +258,7 @@
       cc.textContent = ar(n) + ' / ' + ar(it.count);
       cc.classList.toggle('done', complete);
       var tap = el.querySelector('.tap');
-      tap.textContent = complete ? 'تمّ ✓' : (it.count > 1 ? 'عدّ — باقي ' + ar(it.count - n) : 'تمّ ✓');
+      tap.textContent = complete ? 'تمّ ✓' : (it.count > 1 ? 'عدّ — باقي ' + ar(it.count - n) : 'خلّصته');
     });
     var total = listIds().length;
     $('#progressBar').style.width = (total ? (done / total) * 100 : 0) + '%';
@@ -290,10 +290,18 @@
   /* ---------- player ---------- */
   var player = { id: null, i: 0, playing: false, paused: false };
 
+  function hasArabicVoice() {
+    var vs = (synth && synth.getVoices()) || voices || [];
+    for (var i = 0; i < vs.length; i++) if (/^ar/i.test(vs[i].lang)) return true;
+    return false;
+  }
+
   function updateModeLabel() {
     var el = $('#nowMode');
-    if (!player.id) { el.textContent = ''; return; }
-    el.textContent = state.audio[player.id] ? 'تسجيل صوتي' : 'قراءة آلية';
+    if (!player.id) { el.textContent = ''; el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = state.audio[player.id] ? 'تسجيل صوتي'
+      : (hasArabicVoice() ? 'قراءة آلية' : 'قراءة آلية — مفيش صوت عربي على الجهاز');
   }
 
   function setPlayingUI(on) {
