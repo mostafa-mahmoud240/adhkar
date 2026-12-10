@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أذكار</title>
+<meta name="description" content="أذكار الصباح والمساء بعدّاد، تُقرأ بصوت مسجّل أو قراءة آلية، مع تنبيهات في أوقات تختارها.">
+<meta name="theme-color" content="#0d3b2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="أذكار">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <img src="icon-192.png" alt="" width="34" height="34">
+    <div>
+      <h1>أذكار</h1>
+      <p id="today">—</p>
+    </div>
+  </div>
+  <button id="settingsBtn" class="icon-btn" aria-label="الإعدادات" title="الإعدادات">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.4-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4Z"/></svg>
+  </button>
+</header>
+
+<div class="tabs" role="tablist">
+  <button class="tab active" data-list="morning" role="tab">أذكار الصباح</button>
+  <button class="tab" data-list="evening" role="tab">أذكار المساء</button>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress"><span id="progressBar"></span></div>
+  <p id="progressText">٠ من ١٦</p>
+</div>
+
+<main id="list"></main>
+
+<div class="done-banner" id="doneBanner" hidden>
+  <strong>تمّت الأذكار بحمد الله</strong>
+  <span id="doneSub">تقبّل الله منك.</span>
+</div>
+
+<footer class="player" id="player">
+  <button id="prevBtn" class="icon-btn sm" aria-label="السابق">
+    <svg viewBox="0 0 24 24"><path d="M7 6v12M19 6l-9 6 9 6V6Z"/></svg>
+  </button>
+  <button id="playBtn" class="play" aria-label="تشغيل">
+    <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7L8 5Z"/></svg>
+    <svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+  </button>
+  <button id="nextBtn" class="icon-btn sm" aria-label="التالي">
+    <svg viewBox="0 0 24 24"><path d="M17 6v12M5 6l9 6-9 6V6Z"/></svg>
+  </button>
+  <div class="now">
+    <span id="nowTitle">اضغط للتشغيل</span>
+    <span id="nowMode" class="mode">قراءة آلية</span>
+  </div>
+</footer>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2>الإعدادات</h2>
+      <button id="closeSheet" class="icon-btn" aria-label="إغلاق">✕</button>
+    </div>
+
+    <section>
+      <h3>التنبيهات</h3>
+      <p class="hint" id="notifState">—</p>
+      <button id="askPerm" class="btn">اسمح بالتنبيهات</button>
+      <button id="testNotif" class="btn ghost">جرّب تنبيه</button>
+      <div id="reminders" class="reminders"></div>
+      <button id="addReminder" class="btn ghost">+ أضف تنبيه</button>
+      <button id="icsBtn" class="btn ghost">أضف التنبيهات للتقويم (يعمل والتطبيق مقفول)</button>
+      <p class="hint">التنبيهات اللي جوه التطبيق بتظهر والتطبيق مفتوح. لو عايزها تظهر والتطبيق مقفول، ضيفها للتقويم من الزرار اللي فوق.</p>
+    </section>
+
+    <section>
+      <h3>الصوت</h3>
+      <label class="row">
+        <span>الصوت</span>
+        <select id="voiceSel"></select>
+      </label>
+      <label class="row">
+        <span>السرعة</span>
+        <input id="rate" type="range" min="0.6" max="1.4" step="0.05" value="0.95">
+      </label>
+      <p class="hint" id="voiceHint">—</p>
+    </section>
+
+    <section>
+      <h3>عن التطبيق</h3>
+      <p class="hint" id="about"></p>
+      <button id="resetBtn" class="btn ghost">تصفير عدّاد النهاردة</button>
+    </section>
+  </div>
+</div>
+
+<script src="adhkar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
