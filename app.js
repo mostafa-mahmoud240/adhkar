@@ -231,7 +231,8 @@
     var w = repeatWindow();
     var step = w.step * 60000;
     var midnight = new Date(nowMs); midnight.setHours(0, 0, 0, 0);
-    for (var d = 0; d <= 2; d++) {
+    // d = -1 covers an overnight window that began yesterday and is still running
+    for (var d = -1; d <= 2; d++) {
       var dayStart = midnight.getTime() + d * 86400000;
       var start = dayStart + w.from * 60000;
       var end = start + w.span * 60000;
@@ -244,9 +245,16 @@
     }
     return null;
   }
+  // Each slot is a clock time plus how many days after the window's first day it
+  // falls, so an overnight window dates its after-midnight slots on the next day.
   function repeatSlots() {
     var w = repeatWindow(), out = [];
-    for (var m = 0; m <= w.span && out.length < 400; m += w.step) out.push(w.from + m);
+    for (var m = 0; m <= w.span && out.length < 400; m += w.step) {
+      var abs = w.from + m;
+      out.push({ abs: abs, day: Math.floor(abs / 1440), clock: ((abs % 1440) + 1440) % 1440 });
+    }
+    // an all-day window (same start and end) ends on the slot it began with
+    if (out.length > 1 && out[out.length - 1].clock === out[0].clock) out.pop();
     return out;
   }
   function saveRepeat() { save(K.repeat, repeat); }
@@ -324,17 +332,19 @@
     var now = new Date();
     var stamp = now.getUTCFullYear() + z(now.getUTCMonth() + 1) + z(now.getUTCDate()) + 'T' +
       z(now.getUTCHours()) + z(now.getUTCMinutes()) + z(now.getUTCSeconds()) + 'Z';
-    var start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    var ymd = start.getFullYear() + z(start.getMonth() + 1) + z(start.getDate());
+    var base = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     var summary = icsEsc(repText());
     var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//adhkar//dhikr-repeat//AR',
       'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:أذكار'];
-    repeatSlots().forEach(function (mins, i) {
+    repeatSlots().forEach(function (slot, i) {
+      var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + slot.day);
+      var ymd = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate());
+      var hm = hhmm(slot.clock).replace(':', '');
       lines.push('BEGIN:VEVENT');
-      lines.push('UID:adhkar-repeat-' + repeat.minutes + '-' + hhmm(mins).replace(':', '') + '-' + i + '@adhkar');
+      lines.push('UID:adhkar-repeat-' + repeat.minutes + '-' + hm + '-' + i + '@adhkar');
       lines.push('DTSTAMP:' + stamp);
-      lines.push('DTSTART:' + ymd + 'T' + hhmm(mins).replace(':', '') + '00');
-      lines.push('DTEND:' + ymd + 'T' + hhmm(mins + 5).replace(':', '') + '00');
+      lines.push('DTSTART:' + ymd + 'T' + hm + '00');
+      lines.push('DURATION:PT5M');
       lines.push('RRULE:FREQ=DAILY');
       lines.push('SUMMARY:' + summary);
       lines.push('DESCRIPTION:' + icsEsc('تذكير من تطبيق أذكار — كل ' + repEvery(repeat.minutes)));
