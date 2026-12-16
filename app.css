@@ -144,3 +144,44 @@ select{padding:8px;border-radius:10px;border:1px solid var(--line);background:va
 .reminder input[type=time]{width:116px;flex:0 0 auto;padding:6px 4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:13px}
 .reminder input[type=text]{flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:14px}
 .reminder button{border:none;background:transparent;color:#b4342f;font-size:18px;cursor:pointer;padding:0 4px}
+
+/* ---------- repeating dhikr reminder ---------- */
+.repeat-banner{
+  display:flex;align-items:center;gap:10px;justify-content:space-between;
+  margin:8px 14px 0;padding:10px 12px;border-radius:14px;
+  background:rgba(168,128,42,.12);border:1px solid rgba(168,128,42,.32);color:var(--gold);
+  font-size:13.5px;line-height:1.6;
+}
+.repeat-banner span{min-width:0;flex:1}
+.repeat-banner button{
+  flex:0 0 auto;padding:7px 12px;border-radius:10px;border:1px solid rgba(168,128,42,.45);
+  background:transparent;color:var(--gold);font-family:inherit;font-size:13px;cursor:pointer;
+}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chips button{
+  padding:8px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink);font-family:inherit;font-size:13.5px;cursor:pointer;line-height:1.4;
+}
+.chips button.on{border-color:var(--green-2);background:rgba(23,98,74,.1);color:var(--green-2);font-weight:700}
+.txt{
+  width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);font-family:inherit;font-size:15px;
+}
+.seg{display:flex;gap:6px;margin:10px 0 4px}
+.seg button{
+  flex:1;padding:10px 6px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink-soft);font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
+}
+.seg button.on{background:var(--green);border-color:var(--green);color:#f7f3e9}
+.row.times{justify-content:flex-start;gap:8px}
+.row.times span{font-size:13px;color:var(--ink-soft)}
+.row.times input[type=time]{
+  padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink);font-family:inherit;font-size:14px;max-width:none;
+}
+.steps{margin:8px 0 4px;padding-inline-start:20px;font-size:12.5px;line-height:1.85;color:var(--ink-soft)}
+.steps code{
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;direction:ltr;unicode-bidi:embed;
+  background:rgba(0,0,0,.06);padding:1px 4px;border-radius:5px;
+}
+@media (prefers-color-scheme: dark){ .steps code{background:rgba(255,255,255,.09)} }

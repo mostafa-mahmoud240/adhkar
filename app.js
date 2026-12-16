@@ -13,7 +13,7 @@
   function $(s) { return document.querySelector(s); }
 
   /* ---------- storage ---------- */
-  var K = { progress: 'adhkar.progress', reminders: 'adhkar.reminders', settings: 'adhkar.settings', fired: 'adhkar.fired' };
+  var K = { progress: 'adhkar.progress', reminders: 'adhkar.reminders', settings: 'adhkar.settings', fired: 'adhkar.fired', repeat: 'adhkar.repeat' };
   function load(k, fallback) {
     try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
   }
@@ -24,6 +24,7 @@
     progress: load(K.progress, null),
     reminders: load(K.reminders, null),
     settings: load(K.settings, { voiceURI: '', rate: 0.85, natq: 'plain' }),
+    repeat: load(K.repeat, null) || { on: false, text: 'صل على النبي ﷺ', minutes: 15, from: '08:00', to: '23:00', nextAt: null },
     audio: {}
   };
 
@@ -139,6 +140,220 @@
     else if (Notification.permission === 'denied') el.textContent = 'التنبيهات مرفوضة من إعدادات المتصفح — لازم تسمح بيها من إعدادات الموقع.';
     else el.textContent = 'التنبيهات مش مفعّلة. اضغط "اسمح بالتنبيهات".';
   }
+
+  /* ---------- repeating dhikr reminder ---------- */
+  /* repeat-module-start */
+  var PRESETS = [
+    'صل على النبي ﷺ',
+    'سبحان الله والحمد لله والله أكبر',
+    'لا إله إلا الله',
+    'سبحان الله وبحمده',
+    'أستغفر الله'
+  ];
+  var repeat = state.repeat;
+  var repTimer = null;
+
+  function repText() { return String(repeat.text || '').trim() || PRESETS[0]; }
+  function repEvery(m) {
+    m = +m;
+    if (m === 60) return 'ساعة';
+    if (m === 30) return 'نص ساعة';
+    if (m === 15) return 'ربع ساعة';
+    return ar(m) + ' دقيقة';
+  }
+  function hmMin(s) {
+    var p = String(s || '00:00').split(':');
+    var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+    if (isNaN(h)) h = 0;
+    if (isNaN(m)) m = 0;
+    return (h * 60 + m) % 1440;
+  }
+  function hhmm(mins) {
+    mins = ((mins % 1440) + 1440) % 1440;
+    return pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60);
+  }
+  function fmtClock(ms) {
+    var d = new Date(ms);
+    try { return d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  }
+  function repeatWindow() {
+    var from = hmMin(repeat.from), to = hmMin(repeat.to);
+    var span = to - from;
+    if (span <= 0) span += 1440;              // same time at both ends = all day
+    return { from: from, span: span, step: Math.max(5, +repeat.minutes || 15) };
+  }
+  // the next fire strictly after nowMs, inside the daily window
+  function repeatNext(nowMs) {
+    var w = repeatWindow();
+    var step = w.step * 60000;
+    var midnight = new Date(nowMs); midnight.setHours(0, 0, 0, 0);
+    for (var d = 0; d <= 2; d++) {
+      var dayStart = midnight.getTime() + d * 86400000;
+      var start = dayStart + w.from * 60000;
+      var end = start + w.span * 60000;
+      if (nowMs > end) continue;
+      var k = Math.ceil((nowMs - start) / step);
+      if (k < 0) k = 0;
+      var t = start + k * step;
+      if (t <= nowMs) t += step;
+      if (t <= end) return t;
+    }
+    return null;
+  }
+  function repeatSlots() {
+    var w = repeatWindow(), out = [];
+    for (var m = 0; m <= w.span && out.length < 400; m += w.step) out.push(w.from + m);
+    return out;
+  }
+  function saveRepeat() { save(K.repeat, repeat); }
+
+  function scheduleRepeat() {
+    if (repTimer) { clearTimeout(repTimer); repTimer = null; }
+    if (!repeat.on) { repeat.nextAt = null; saveRepeat(); updateRepeatUI(); return; }
+    var now = Date.now();
+    var next = repeatNext(now);
+    if (next == null) { repeat.nextAt = null; saveRepeat(); updateRepeatUI(); return; }
+    repeat.nextAt = next;
+    saveRepeat();
+    updateRepeatUI();
+    repTimer = setTimeout(fireRepeat, Math.max(1500, Math.min(next - now, 2000000000)));
+  }
+
+  function fireRepeat() {
+    repTimer = null;
+    if (!repeat.on) return;
+    if (repeat.nextAt && Date.now() < repeat.nextAt - 5000) { scheduleRepeat(); return; }
+    repeat.lastAt = Date.now();
+    notify('ذكر', repText());
+    if (navigator.vibrate) { try { navigator.vibrate([120, 80, 120]); } catch (e) {} }
+    scheduleRepeat();
+  }
+
+  function updateRepeatUI() {
+    var on = !!repeat.on;
+    var banner = $('#repeatBanner'), btxt = $('#repeatBannerText');
+    if (banner) {
+      banner.hidden = !on;
+      if (on && btxt) {
+        btxt.textContent = '🔔 «' + repText() + '» كل ' + repEvery(repeat.minutes) +
+          (repeat.nextAt ? ' — الجاي ' + fmtClock(repeat.nextAt) : '');
+      }
+    }
+    var btn = $('#repToggle');
+    if (btn) btn.textContent = on ? 'وقّف التذكير' : 'شغّل التذكير دلوقتي';
+    var st = $('#repStatus');
+    if (st) {
+      if (!on) st.textContent = 'متوقف. لما تشغّله بيفضل يذكّرك طول ما التطبيق مفتوح.';
+      else if (!('Notification' in window) || Notification.permission !== 'granted')
+        st.textContent = 'شغال، بس التنبيهات مش مسموحة — اضغط «اسمح بالتنبيهات» تحت.';
+      else st.textContent = 'شغال — التنبيه الجاي ' + (repeat.nextAt ? fmtClock(repeat.nextAt) : '—');
+    }
+    var info = $('#repIcsInfo');
+    if (info) {
+      var w = repeatWindow();
+      info.textContent = 'هينزل ملف فيه ' + ar(repeatSlots().length) + ' تذكير يومي من ' +
+        ar(hhmm(w.from)) + ' لـ ' + ar(hhmm(w.from + w.span)) + '، كل ' + repEvery(repeat.minutes) + '.';
+    }
+  }
+
+  function icsEsc(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+  function icsFold(line) {
+    if (!window.TextEncoder) return line;
+    var enc = new TextEncoder(), out = [], cur = '', bytes = 0, limit = 73;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      var b = enc.encode(ch).length;
+      if (bytes + b > limit) { out.push(cur); cur = ' '; bytes = 1; }
+      cur += ch;
+      bytes += b;
+    }
+    out.push(cur);
+    return out.join('\r\n');
+  }
+
+  // One small daily-recurring event per time slot: Google/iOS calendars do not
+  // support sub-daily RRULEs, so this is the only shape that repeats reliably.
+  function repeatIcs() {
+    function z(n) { return (n < 10 ? '0' : '') + n; }
+    var now = new Date();
+    var stamp = now.getUTCFullYear() + z(now.getUTCMonth() + 1) + z(now.getUTCDate()) + 'T' +
+      z(now.getUTCHours()) + z(now.getUTCMinutes()) + z(now.getUTCSeconds()) + 'Z';
+    var start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    var ymd = start.getFullYear() + z(start.getMonth() + 1) + z(start.getDate());
+    var summary = icsEsc(repText());
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//adhkar//dhikr-repeat//AR',
+      'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:أذكار'];
+    repeatSlots().forEach(function (mins, i) {
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:adhkar-repeat-' + repeat.minutes + '-' + hhmm(mins).replace(':', '') + '-' + i + '@adhkar');
+      lines.push('DTSTAMP:' + stamp);
+      lines.push('DTSTART:' + ymd + 'T' + hhmm(mins).replace(':', '') + '00');
+      lines.push('DTEND:' + ymd + 'T' + hhmm(mins + 5).replace(':', '') + '00');
+      lines.push('RRULE:FREQ=DAILY');
+      lines.push('SUMMARY:' + summary);
+      lines.push('DESCRIPTION:' + icsEsc('تذكير من تطبيق أذكار — كل ' + repEvery(repeat.minutes)));
+      lines.push('TRANSP:TRANSPARENT');
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + summary, 'TRIGGER:PT0M', 'END:VALARM');
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.map(icsFold).join('\r\n') + '\r\n';
+  }
+
+  function downloadRepeatIcs() {
+    var text = repeatIcs();
+    var blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'adhkar-dhikr-repeat.ics';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 8000);
+  }
+
+  function renderRepeatControls() {
+    var chips = $('#dhikrChips');
+    if (chips) {
+      chips.innerHTML = '';
+      PRESETS.forEach(function (p) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = p;
+        b.addEventListener('click', function () {
+          repeat.text = p;
+          var inp = $('#dhikrText');
+          if (inp) inp.value = p;
+          saveRepeat();
+          syncRepeatControls();
+        });
+        chips.appendChild(b);
+      });
+    }
+    var inp = $('#dhikrText');
+    if (inp) inp.value = repeat.text || '';
+    var f = $('#repFrom'), t = $('#repTo');
+    if (f) f.value = repeat.from || '08:00';
+    if (t) t.value = repeat.to || '23:00';
+    syncRepeatControls();
+  }
+
+  function syncRepeatControls() {
+    var chips = document.querySelectorAll('#dhikrChips button');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('on', chips[i].textContent === repText());
+    }
+    var segs = document.querySelectorAll('#intervalSeg button');
+    for (var j = 0; j < segs.length; j++) {
+      segs[j].classList.toggle('on', +segs[j].dataset.min === +repeat.minutes);
+    }
+    updateRepeatUI();
+  }
+  /* repeat-module-end */
 
   /* ---------- speech ---------- */
   var synth = window.speechSynthesis;
@@ -558,6 +773,52 @@
     });
     $('#icsBtn').addEventListener('click', ics);
 
+    // repeating dhikr reminder
+    renderRepeatControls();
+    $('#dhikrText').addEventListener('input', function (e) {
+      repeat.text = e.target.value;
+      saveRepeat();
+      syncRepeatControls();
+    });
+    document.querySelectorAll('#intervalSeg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        repeat.minutes = +b.dataset.min;
+        saveRepeat();
+        syncRepeatControls();
+        if (repeat.on) scheduleRepeat();
+      });
+    });
+    ['#repFrom', '#repTo'].forEach(function (sel) {
+      var el = $(sel);
+      if (!el) return;
+      el.addEventListener('change', function () {
+        if (sel === '#repFrom') repeat.from = el.value || '08:00';
+        else repeat.to = el.value || '23:00';
+        saveRepeat();
+        syncRepeatControls();
+        if (repeat.on) scheduleRepeat();
+      });
+    });
+    $('#repToggle').addEventListener('click', function () {
+      repeat.on = !repeat.on;
+      if (repeat.on && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().then(function () { notifState(); });
+      }
+      saveRepeat();
+      scheduleRepeat();
+    });
+    $('#repTest').addEventListener('click', function () {
+      notify('ذكر', repText()).then(function (ok) {
+        if (!ok) alert('التنبيهات مش مفعّلة. اسمح بيها الأول من زرار «اسمح بالتنبيهات».');
+      });
+    });
+    $('#repIcs').addEventListener('click', downloadRepeatIcs);
+    $('#repeatStop').addEventListener('click', function () {
+      repeat.on = false;
+      saveRepeat();
+      scheduleRepeat();
+    });
+
     $('#voiceSel').addEventListener('change', function (e) {
       state.settings.voiceURI = e.target.value; save(K.settings, state.settings);
     });
@@ -580,8 +841,10 @@
       save(K.progress, state.progress); updateCards();
     });
 
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); catchUp(); } });
-    window.addEventListener('focus', function () { tick(); catchUp(); });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { tick(); catchUp(); if (repeat.on) scheduleRepeat(); }
+    });
+    window.addEventListener('focus', function () { tick(); catchUp(); if (repeat.on) scheduleRepeat(); });
   }
 
   /* ---------- boot ---------- */
@@ -608,6 +871,7 @@
 
     setInterval(tick, 20000);
     setTimeout(catchUp, 1500);
+    scheduleRepeat();
 
     // periodic background sync (Android/Chrome installed PWA) — best effort
     if ('serviceWorker' in navigator && 'periodicSync' in (window.ServiceWorkerRegistration.prototype || {})) {

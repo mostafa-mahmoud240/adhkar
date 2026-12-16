@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
 
@@ -42,6 +42,11 @@
 <div class="progress-wrap">
   <div class="progress"><span id="progressBar"></span></div>
   <p id="progressText">٠ من ١٦</p>
+</div>
+
+<div class="repeat-banner" id="repeatBanner" hidden>
+  <span id="repeatBannerText">—</span>
+  <button id="repeatStop" type="button">إيقاف</button>
 </div>
 
 <main id="list"></main>
@@ -74,6 +79,41 @@
       <h2>الإعدادات</h2>
       <button id="closeSheet" class="icon-btn" aria-label="إغلاق">✕</button>
     </div>
+
+    <section id="repeatSec">
+      <h3>تذكير متكرر — كل ربع/نص/ساعة</h3>
+      <p class="hint">اختار الذكر والوقت اللي بينهم، والتطبيق يفضل يذكّرك بيه طول اليوم.</p>
+
+      <div class="chips" id="dhikrChips"></div>
+      <input id="dhikrText" class="txt" type="text" maxlength="120" placeholder="أو اكتب الذكر اللي تحبه" aria-label="نص الذكر">
+
+      <div class="seg" id="intervalSeg" role="group" aria-label="كل قد إيه">
+        <button type="button" data-min="15">كل ربع ساعة</button>
+        <button type="button" data-min="30">كل نص ساعة</button>
+        <button type="button" data-min="60">كل ساعة</button>
+      </div>
+
+      <div class="row times">
+        <span>من</span>
+        <input id="repFrom" type="time" value="08:00" aria-label="من الساعة">
+        <span>لـ</span>
+        <input id="repTo" type="time" value="23:00" aria-label="لحد الساعة">
+      </div>
+
+      <button id="repToggle" class="btn" type="button">شغّل التذكير دلوقتي</button>
+      <button id="repTest" class="btn ghost" type="button">جرّب تذكير دلوقتي</button>
+      <p class="hint" id="repStatus">—</p>
+
+      <h3 style="margin-top:14px">يشتغل والتطبيق مقفول</h3>
+      <p class="hint" id="repIcsInfo">—</p>
+      <button id="repIcs" class="btn ghost" type="button">نزّل ملف التقويم</button>
+      <ol class="steps">
+        <li>اضغط الزرار اللي فوق — ملف <code>adhkar-dhikr-repeat.ics</code> بينزل على الموبايل.</li>
+        <li>افتح الملف: لو عندك تطبيق تقويم بيفتح ملفات <code>.ics</code> (زي Samsung Calendar) هيضيفه على طول. لو مفيش، افتح <code>calendar.google.com</code> من الكمبيوتر ← الإعدادات ← «استيراد وتصدير» ← اختار الملف ← استورده في <b>التقويم الرئيسي</b> (التنبيهات بتتحفظ فيه بس).</li>
+        <li>خلاص — التنبيهات بتتكرر كل يوم لوحدها والتطبيق مقفول. لو مش ظهرت، خلّي «تنبيهات الأحداث» في إعدادات التقويم = «في وقت الحدث».</li>
+      </ol>
+      <p class="hint">المتصفح لوحده مش بيبعت تنبيه والتطبيق مقفول، عشان كده الطريقة دي بتعتمد على تقويم الموبايل. جوجل كاليندر مش بيدعم تكرار أقل من يوم، فالملف فيه حدث صغير لكل وقت — كلهم بيتكرروا يوميًا. وإيقافهم: امسحهم من التقويم.</p>
+    </section>
 
     <section>
       <h3>التنبيهات</h3>
@@ -115,7 +155,7 @@
   </div>
 </div>
 
-<script src="adhkar.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="adhkar.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
