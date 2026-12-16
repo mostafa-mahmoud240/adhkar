@@ -19,12 +19,43 @@
   }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
+  var DHIKR_PRESETS = [
+    'صل على النبي ﷺ',
+    'سبحان الله والحمد لله والله أكبر',
+    'لا إله إلا الله',
+    'سبحان الله وبحمده',
+    'أستغفر الله العظيم'
+  ];
+  var RENAMED_PRESET = { 'أستغفر الله': 'أستغفر الله العظيم' };
+
+  // One reminder can carry several adhkar said together: picks are the preset
+  // chips he has on, text is an extra dhikr he types himself.
+  function normalizeRepeat(saved) {
+    var r = saved && typeof saved === 'object' ? saved : {};
+    var out = {
+      on: !!r.on,
+      picks: Object.prototype.toString.call(r.picks) === '[object Array]' ? r.picks.slice() : [],
+      text: typeof r.text === 'string' ? r.text : '',
+      minutes: +r.minutes || 15,
+      from: r.from || '08:00',
+      to: r.to || '23:00',
+      nextAt: r.nextAt || null
+    };
+    if (!out.picks.length && out.text.trim()) {
+      var t = out.text.trim();
+      if (RENAMED_PRESET[t]) t = RENAMED_PRESET[t];
+      if (DHIKR_PRESETS.indexOf(t) !== -1) { out.picks = [t]; out.text = ''; }
+    }
+    if (!out.picks.length && !out.text.trim()) out.picks = [DHIKR_PRESETS[0]];
+    return out;
+  }
+
   var state = {
     list: 'morning',
     progress: load(K.progress, null),
     reminders: load(K.reminders, null),
     settings: load(K.settings, { voiceURI: '', rate: 0.85, natq: 'plain' }),
-    repeat: load(K.repeat, null) || { on: false, text: 'صل على النبي ﷺ', minutes: 15, from: '08:00', to: '23:00', nextAt: null },
+    repeat: normalizeRepeat(load(K.repeat, null)),
     audio: {}
   };
 
@@ -143,17 +174,29 @@
 
   /* ---------- repeating dhikr reminder ---------- */
   /* repeat-module-start */
-  var PRESETS = [
-    'صل على النبي ﷺ',
-    'سبحان الله والحمد لله والله أكبر',
-    'لا إله إلا الله',
-    'سبحان الله وبحمده',
-    'أستغفر الله'
-  ];
+  var PRESETS = DHIKR_PRESETS;
   var repeat = state.repeat;
   var repTimer = null;
 
-  function repText() { return String(repeat.text || '').trim() || PRESETS[0]; }
+  // picks: preset adhkar chosen together; text: an extra dhikr he types himself
+  function repPicks() {
+    var picks = repeat.picks;
+    return Object.prototype.toString.call(picks) === '[object Array]' ? picks.slice() : [];
+  }
+  function repText() {
+    var parts = repPicks().filter(function (p) { return p; });
+    var custom = String(repeat.text || '').trim();
+    if (custom && parts.indexOf(custom) === -1) parts.push(custom);
+    if (!parts.length) parts.push(PRESETS[0]);
+    return parts.join('، ');
+  }
+  function togglePick(p) {
+    var picks = repPicks();
+    var i = picks.indexOf(p);
+    if (i === -1) picks.push(p); else picks.splice(i, 1);
+    // keep the presets' own order so the combined text is stable
+    repeat.picks = PRESETS.filter(function (x) { return picks.indexOf(x) !== -1; });
+  }
   function repEvery(m) {
     m = +m;
     if (m === 60) return 'ساعة';
@@ -324,10 +367,9 @@
         var b = document.createElement('button');
         b.type = 'button';
         b.textContent = p;
+        b.setAttribute('aria-pressed', repPicks().indexOf(p) !== -1 ? 'true' : 'false');
         b.addEventListener('click', function () {
-          repeat.text = p;
-          var inp = $('#dhikrText');
-          if (inp) inp.value = p;
+          togglePick(p);
           saveRepeat();
           syncRepeatControls();
         });
@@ -345,7 +387,9 @@
   function syncRepeatControls() {
     var chips = document.querySelectorAll('#dhikrChips button');
     for (var i = 0; i < chips.length; i++) {
-      chips[i].classList.toggle('on', chips[i].textContent === repText());
+      var on = repPicks().indexOf(chips[i].textContent) !== -1;
+      chips[i].classList.toggle('on', on);
+      chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     var segs = document.querySelectorAll('#intervalSeg button');
     for (var j = 0; j < segs.length; j++) {
